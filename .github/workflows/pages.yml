@@ -1,0 +1,43 @@
+name: Pages
+
+# 单文件就是成品：main 上的 NE_PLC.html 变了，就同步一份到 gh-pages，
+# 在线地址始终等于最新发布版，不需要手工再推一次。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'NE_PLC.html'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: 发布在线版到 GitHub Pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备发布目录
+        run: |
+          mkdir -p public
+          cp NE_PLC.html public/index.html
+          touch public/.nojekyll
+
+      - name: 推送到 gh-pages
+        run: |
+          cd public
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "发布在线版：${GITHUB_SHA:0:7}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ne-plc-sandbox.app.workbuddy.host/?sharecode=54KXMA2YGD"><img src="https://img.shields.io/badge/try%20online-open%20in%20browser-brightgreen?style=flat-square" alt="Online"></a>
+  <a href="https://liuyimr.github.io/NE_PLC/"><img src="https://img.shields.io/badge/try%20online-open%20in%20browser-brightgreen?style=flat-square" alt="Online"></a>
   <img src="https://img.shields.io/badge/version-v1.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/single--file-offline-orange?style=flat-square" alt="Single File">
   <img src="https://img.shields.io/badge/instructions-72-blue" alt="Instructions">
@@ -22,7 +22,7 @@
 > **You only need one file**: download [`NE_PLC.html`](NE_PLC.html), double-click it. No install, no network.
 > The source, docs and build scripts in this repo are for maintainers and teachers; students only need that single HTML.
 >
-> **No download?** [**Try it online**](https://ne-plc-sandbox.app.workbuddy.host/?sharecode=54KXMA2YGD) — works in any modern browser.
+> **No download?** [**Try it online**](https://liuyimr.github.io/NE_PLC/) — works in any modern browser.
 
 ---
 

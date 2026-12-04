@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ne-plc-sandbox.app.workbuddy.host/?sharecode=54KXMA2YGD"><img src="https://img.shields.io/badge/在线使用-打开网页-brightgreen?style=flat-square" alt="Online"></a>
+  <a href="https://liuyimr.github.io/NE_PLC/"><img src="https://img.shields.io/badge/在线使用-打开网页-brightgreen?style=flat-square" alt="Online"></a>
   <img src="https://img.shields.io/badge/版本-v1.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/单文件-离线可用-orange?style=flat-square" alt="Single File">
   <img src="https://img.shields.io/badge/指令-72%20种-blue" alt="Instructions">
@@ -23,7 +23,7 @@
 > **只需要一个文件**：下载 [`NE_PLC.html`](NE_PLC.html)，双击打开，不用安装、不用联网。
 > 源码、文档、构建脚本都在仓库里，是给维护者和老师改的；学生拿到那一个 HTML 就够。
 >
-> **不想下载？** [**▶ 在线直接使用**](https://ne-plc-sandbox.app.workbuddy.host/?sharecode=54KXMA2YGD) —— 打开浏览器就能画，适合临时上课或手机/平板演示。
+> **不想下载？** [**▶ 在线直接使用**](https://liuyimr.github.io/NE_PLC/) —— GitHub Pages 托管，打开浏览器就能画，适合临时上课或手机/平板演示。
 
 ---
 
