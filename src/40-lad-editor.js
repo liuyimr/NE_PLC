@@ -251,6 +251,20 @@
      结构约定：每个格子的绘制包在 <g class="cell" data-c="r,c"> 里，
      垂直连线包在 <g class="vline" data-v="r,c"> 里。
      运行时只切换 cg-on 类改颜色，不重建 DOM。 */
+  /* 元件左右那半格引线是符号的一部分，孤立元件也要画，
+     否则隔一格插入时触点的右引线会凭空消失一截。
+     只有"这一侧确实接了元件、但导线 h 缺失"时才留缺口 ——
+     那种情况是真断线，必须看得见。 */
+  function leadState(rung, r, c, el) {
+    const w = NE.elW(el);
+    const leftEl = c > 0 ? NE.getCell(rung, r, c - 1) : null;
+    const rightEl = NE.getCell(rung, r, c + w);
+    return {
+      lOn: c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c) || !leftEl,
+      rOn: hasH(rung, r, c) || !rightEl
+    };
+  }
+
   function rungSVG(rung, idx) {
     const rows = NE.rungRows(rung);
     const H = svgH(rows);
@@ -294,17 +308,16 @@
           let inner = '';
           if (d) {
             if (d.kind === 'contact') {
-              const lOn = c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c);
-              const rOn = hasH(rung, r, c);
+              const lead = leadState(rung, r, c, el);
               if (el.t === 'CMP') {
-                inner += cmpContactSVG(el, x, y, lOn, rOn);
+                inner += cmpContactSVG(el, x, y, lead.lOn, lead.rOn);
               } else {
-                inner += contactSVG(el, x, y, lOn, rOn);
+                inner += contactSVG(el, x, y, lead.lOn, lead.rOn);
                 inner += `<text class="tx-op" x="${x}" y="${y + 20}">${NE.esc(el.addr || '')}</text>`;
               }
             } else if (d.kind === 'coil') {
-              const lOn = c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c);
-              inner += coilSVG(el, x, y, lOn, hasH(rung, r, c));
+              const lead = leadState(rung, r, c, el);
+              inner += coilSVG(el, x, y, lead.lOn, lead.rOn);
               inner += `<text class="tx-op" x="${x}" y="${y + 20}">${NE.esc(el.addr || '')}</text>`;
             } else {
               const w = d.w || 1;
@@ -315,9 +328,13 @@
           s += `<g class="cell" data-c="${r},${c}"${isBox ? ' data-k="box"' : ''}>${inner}</g>`;
         }
 
-        /* 命中区：每个格子都要有，否则空格子点不了、放不下新元件 */
+        /* 命中区：每个格子都要有，否则空格子点不了、放不下新元件。
+           分支行汇合点右侧已经不属于这条支路（视觉上那是主行继续往前），
+           命中区指回主行的同一列，避免在那里放出一个悬空的元件。 */
         const w2 = el ? NE.elW(el) : 1;
-        s += `<rect class="hit" x="${x - CW / 2}" y="${y - CH / 2}" width="${CW * w2}" height="${CH}" fill="transparent" data-r="${r}" data-c="${c}" data-rung="${idx}" style="cursor:pointer"/>`;
+        let hitR = r;
+        if (!el && r > 0 && c > 0 && !hasH(rung, r, c - 1) && !NE.getCell(rung, r, c - 1)) hitR = 0;
+        s += `<rect class="hit" x="${x - CW / 2}" y="${y - CH / 2}" width="${CW * w2}" height="${CH}" fill="transparent" data-r="${hitR}" data-c="${c}" data-rung="${idx}" style="cursor:pointer"/>`;
       }
     }
 
@@ -582,7 +599,7 @@
         if (NE.getCell(rg, r, cc)) return '线圈必须放在本行最后，右边不能再有元件';
       }
     } else if (coilC >= 0 && c > coilC) {
-      return '线圈右侧不能再放元件。要加逻辑请放到线圈左边的网络里';
+      return '线圈是本行最后一个元件（和 Micro/WIN 一致），右边不能再接元件。要增加输出请新建一个网络；要在同一支路里加逻辑，点线圈左边的位置插入';
     }
     if (insert) {
       const err = NE.canInsertCols(rg, c, w);
@@ -604,6 +621,16 @@
     return false;
   }
   ED.locked = locked;
+
+  /* 把点击位置换算成插入列：点在元件右半边，就排到该元件后面。
+     工具栏待放置、双击空格、右键「插入」都走这里，
+     这样"点线圈右侧"不会再把新元件塞到线圈前面。 */
+  function spotAt(hit, ev, rg, r, c) {
+    if (!rg || !hit || !ev) return c;
+    const rect = hit.getBoundingClientRect();
+    if (!rect || !rect.width) return c;
+    return NE.insertSpot(rg, r, c, (ev.clientX - rect.left) / rect.width);
+  }
 
   function place(r, c, forceType, opts) {
     closeInsertPop();
@@ -1430,7 +1457,7 @@
             rg.classList.toggle('focus', i === ri);
           });
         }
-        if (ED.pending) place(r, c);
+        if (ED.pending) place(r, spotAt(hit, ev, rungs()[ri], r, c));
         else {
           ED.cur = { r: r, c: c };
           const rg = rungs()[ri];
@@ -1480,11 +1507,13 @@
         openEditor(el, ri, r, c);
       } else {
         /* 空白格 / 行尾双击：弹插入面板选元件。
-           已有元件双击是编辑，两条路径分开。 */
-        ED.cur = { r: r, c: c };
+           已有元件双击是编辑，两条路径分开。
+           点在元件右半边时插入面板对应的位置在该元件之后。 */
+        const spot = spotAt(hit, ev, rg, r, c);
+        ED.cur = { r: r, c: spot };
         ED.sel = null;
         ED.updateCursor();
-        openInsertPop(r, c, hit);
+        openInsertPop(r, spot, hit);
       }
     });
 
@@ -1503,14 +1532,16 @@
       if (el) ED.sel = { rung: ri, r: r, c: c };
       ED.updateCursor();
 
+      /* 插入位置也跟着点击的左右半边走：点在元件右侧就排到它后面 */
+      const spot = spotAt(hit, ev, rg, r, c);
       const items = [];
       /* 插入：选中与不选中一个样，菜单文字统一。
          插入处已有元件时默认整体后移，不做原地覆盖。 */
       items.push({
         label: '插入', sub: [
-          { label: '触点…', run: function () { openInsertPop(r, c, hit, 'insert', 'cond'); } },
-          { label: '线圈…', run: function () { openInsertPop(r, c, hit, 'insert', 'coil'); } },
-          { label: '功能框…', run: function () { openInsertPop(r, c, hit, 'insert', 'box'); } }
+          { label: '触点…', run: function () { openInsertPop(r, spot, hit, 'insert', 'cond'); } },
+          { label: '线圈…', run: function () { openInsertPop(r, spot, hit, 'insert', 'coil'); } },
+          { label: '功能框…', run: function () { openInsertPop(r, spot, hit, 'insert', 'box'); } }
         ]
       });
       if (el) {
@@ -1891,6 +1922,11 @@
     }
     NE.toast('这一行放不下了，先新建一个网络', 'err');
   }
+
+  /* 供 Node 侧回归测试使用：不依赖 DOM 的纯函数 */
+  ED._rungSVG = rungSVG;
+  ED._canPlace = canPlace;
+  ED._spotAt = function (rg, r, c, frac) { return NE.insertSpot(rg, r, c, frac); };
 
   /* ---------- 监控节流刷新 ---------- */
   ED.startWatch = function () {

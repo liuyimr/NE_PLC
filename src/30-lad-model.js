@@ -119,6 +119,20 @@
      注意：不再自动创建垂直线。以前只要 r>0 就往上一行连一条竖线，
      会凭空造出并联支路（在第 2 行单独放个触点却和第 1 行短接）。
      并联必须走「插入分支」显式建立。 */
+  /* 点击落在元件格的哪一半，决定"插在它前面还是后面"。
+     frac = 点击位置在命中区里的相对比例（0 = 左边界，1 = 右边界）。
+     真实 Micro/WIN 里光标在元件右侧，插入就排在该元件之后；
+     以前整格一刀切，点线圈右侧也当成"插在线圈前面"，
+     结果新元件跑到线圈左边、把线圈挤走了。
+     功能框占多格，内部点击仍按框首处理（框是一个整体）。 */
+  NE.insertSpot = function (rung, r, c, frac) {
+    if (frac == null) return c;
+    const el = NE.getCell(rung, r, c);
+    if (!el) return c;                    /* 空格：点哪就放哪 */
+    if (NE.elW(el) > 1) return c;         /* 功能框不拆左右 */
+    return frac >= 0.5 ? c + 1 : c;
+  };
+
   NE.autoWire = function (rung, r, c) {
     const w = NE.elW(NE.getCell(rung, r, c));
     if (c > 0) rung.h[r + ',' + (c - 1)] = true;
