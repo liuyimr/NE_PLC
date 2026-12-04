@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 内核自检与产物校验（Node ${{ matrix.node }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # 本项目没有第三方依赖，不需要 npm install
+      - name: 语法 · 模块清单 · 内核自检 · 产物一致性 · 离线保证
+        run: node scripts/check.js
+
+      - name: 上传构建产物（失败时用于排查）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-build-node${{ matrix.node }}
+          path: NE_PLC.html
+          if-no-files-found: ignore
+          retention-days: 7
