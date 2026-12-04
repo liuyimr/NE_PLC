@@ -38,6 +38,7 @@ body{
   font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
   overflow:hidden; -webkit-font-smoothing:antialiased;
   -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation; /* 手机上消除双击 300ms 等待，双击插入面板才能稳定触发 */
 }
 button{font-family:inherit;font-size:13px;cursor:pointer;border:none;background:none;color:inherit}
 input,select,textarea{font-family:inherit;font-size:13px;color:var(--tx)}
@@ -232,7 +233,7 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
   box-shadow:0 6px 24px rgba(0,0,0,.22)}
 .hmi-screen{background:#e9eef2;position:relative;overflow:hidden;cursor:default}
 .hmi-screen.editing{cursor:crosshair}
-.hmi-el{position:absolute;user-select:none}
+.hmi-el{position:absolute;-webkit-user-select:none;user-select:none}
 .hmi-el.sel{outline:2px dashed var(--ac);outline-offset:1px}
 .hmi-el .hdl{position:absolute;width:7px;height:7px;background:#fff;border:1.5px solid var(--ac)}
 .hmi-prop{width:222px;flex:0 0 222px;background:var(--panel2);border-left:1px solid var(--line);
@@ -291,7 +292,7 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
 .ab-note code{font-family:var(--mono);font-size:11px;background:var(--panel3);padding:1px 4px;border-radius:3px}
 .ab-warn{border-top:1px dashed var(--line2);padding-top:9px;margin-top:12px}
 
-.modal-mask{position:fixed;inset:0;background:rgba(20,20,18,.44);display:none;align-items:center;
+.modal-mask{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;background:rgba(20,20,18,.44);display:none;align-items:center;
   justify-content:center;z-index:100;padding:20px}
 .modal-mask.on{display:flex}
 .modal{background:var(--panel);border-radius:10px;width:420px;max-width:100%;max-height:88vh;overflow:auto;
@@ -385,12 +386,64 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   .tr-list{width:300px;flex-basis:300px}
   .tree-b.tree-top{max-height:32%}
 }
+
+/* ---------- 手机 / 窄屏：左侧栏抽屉化 ---------- */
+/* 桌面端隐藏汉堡与抽屉关闭钮 */
+#btnTree{display:none}
+.tree-close{display:none}
+.tree-mask{display:none}
+
+@media(max-width:768px){
+  /* 顶栏折两行：第一行 ☰ + 品牌 + 操作按钮，第二行页签 */
+  .topbar{height:auto;min-height:44px;flex:0 0 auto;flex-wrap:wrap;padding:6px 10px;gap:6px 8px}
+  #btnTree{order:0;display:flex;align-items:center;justify-content:center;padding:5px 9px}
+  .brand{order:1;min-width:0}
+  .brand b{font-size:13px}
+  .brand-logo{width:54px;height:16px}
+  .tb-right{order:2;overflow-x:auto;max-width:62vw}
+  .tb-right .tb-sep{display:none}
+  .tabs{order:3;width:100%;margin-left:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto;padding:6px 12px}
+  .sel{max-width:110px}
+
+  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开 */
+  .tree{position:fixed;top:0;bottom:0;left:0;z-index:320;
+    width:82vw;max-width:320px;flex:0 0 auto;
+    border-right:1px solid var(--line);
+    transform:translateX(-104%);
+    transition:transform .2s ease-out;
+    box-shadow:6px 0 24px rgba(0,0,0,.28)}
+  .tree.open{transform:translateX(0)}
+  .tree-mask{position:fixed;top:0;left:0;right:0;bottom:0;z-index:310;
+    background:rgba(15,15,13,.45)}
+  .tree-mask.on{display:block}
+  .tree-close{display:block;margin-left:auto;flex:0 0 auto;
+    width:22px;height:22px;line-height:20px;text-align:center;
+    border-radius:4px;color:var(--tx3);font-size:15px;background:transparent;border:0;cursor:pointer}
+  .tree-close:hover{background:var(--panel3);color:var(--tx)}
+
+  /* 就地插入面板：窄屏不许超出屏幕 */
+  .ipop{max-width:calc(100vw - 16px)}
+  /* 梯形图整体在 .rung-b 里横向滚动（已有 overflow-x:auto），把内边距收紧一点 */
+  .pg-scroll{padding:8px 8px 32px}
+  /* 状态栏窄屏精简 */
+  #sbPlc,#sbCrc{display:none}
+}
+@media(max-width:420px){
+  #sbScan,#sbCycles{display:none}
+  .brand b{display:none}
+}
 </style>
 </head>
 <body>
 <div class="app" id="app">
 
   <header class="topbar">
+    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起项目树" aria-expanded="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <path d="M2 4h12M2 8h12M2 12h12"/>
+      </svg>
+    </button>
     <div class="brand">
       <span class="brand-logo" role="img" aria-label="NewE"></span>
       <b>新易PLC沙盘</b><span class="brand-sub">NE_PLC · S7-200 SMART 教学仿真器</span>
@@ -422,8 +475,9 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   </header>
 
   <main class="ws on" id="ws-pg">
+    <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
     <aside class="tree">
-      <div class="tree-h">项目树</div>
+      <div class="tree-h">项目树<button class="tree-close" id="btnTreeClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div class="tree-b tree-top" id="treeBody"></div>
       <div class="tree-split"></div>
       <div class="tree-h ins-h2">指令树<span class="sp"></span><span class="mut" style="font-size:10px;letter-spacing:0">可拖到编辑区</span></div>
@@ -492,7 +546,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.0</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.1</span>
     </span>
   </footer>
 </div>
@@ -500,6 +554,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 <div class="modal-mask" id="mask"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
 
+<!--INJECT_COMPAT-->
 <!--INJECT_JS-->
 </body>
 </html>

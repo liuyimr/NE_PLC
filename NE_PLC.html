@@ -38,6 +38,7 @@ body{
   font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
   overflow:hidden; -webkit-font-smoothing:antialiased;
   -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation; /* 手机上消除双击 300ms 等待，双击插入面板才能稳定触发 */
 }
 button{font-family:inherit;font-size:13px;cursor:pointer;border:none;background:none;color:inherit}
 input,select,textarea{font-family:inherit;font-size:13px;color:var(--tx)}
@@ -232,7 +233,7 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
   box-shadow:0 6px 24px rgba(0,0,0,.22)}
 .hmi-screen{background:#e9eef2;position:relative;overflow:hidden;cursor:default}
 .hmi-screen.editing{cursor:crosshair}
-.hmi-el{position:absolute;user-select:none}
+.hmi-el{position:absolute;-webkit-user-select:none;user-select:none}
 .hmi-el.sel{outline:2px dashed var(--ac);outline-offset:1px}
 .hmi-el .hdl{position:absolute;width:7px;height:7px;background:#fff;border:1.5px solid var(--ac)}
 .hmi-prop{width:222px;flex:0 0 222px;background:var(--panel2);border-left:1px solid var(--line);
@@ -291,7 +292,7 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
 .ab-note code{font-family:var(--mono);font-size:11px;background:var(--panel3);padding:1px 4px;border-radius:3px}
 .ab-warn{border-top:1px dashed var(--line2);padding-top:9px;margin-top:12px}
 
-.modal-mask{position:fixed;inset:0;background:rgba(20,20,18,.44);display:none;align-items:center;
+.modal-mask{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;background:rgba(20,20,18,.44);display:none;align-items:center;
   justify-content:center;z-index:100;padding:20px}
 .modal-mask.on{display:flex}
 .modal{background:var(--panel);border-radius:10px;width:420px;max-width:100%;max-height:88vh;overflow:auto;
@@ -385,12 +386,64 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   .tr-list{width:300px;flex-basis:300px}
   .tree-b.tree-top{max-height:32%}
 }
+
+/* ---------- 手机 / 窄屏：左侧栏抽屉化 ---------- */
+/* 桌面端隐藏汉堡与抽屉关闭钮 */
+#btnTree{display:none}
+.tree-close{display:none}
+.tree-mask{display:none}
+
+@media(max-width:768px){
+  /* 顶栏折两行：第一行 ☰ + 品牌 + 操作按钮，第二行页签 */
+  .topbar{height:auto;min-height:44px;flex:0 0 auto;flex-wrap:wrap;padding:6px 10px;gap:6px 8px}
+  #btnTree{order:0;display:flex;align-items:center;justify-content:center;padding:5px 9px}
+  .brand{order:1;min-width:0}
+  .brand b{font-size:13px}
+  .brand-logo{width:54px;height:16px}
+  .tb-right{order:2;overflow-x:auto;max-width:62vw}
+  .tb-right .tb-sep{display:none}
+  .tabs{order:3;width:100%;margin-left:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto;padding:6px 12px}
+  .sel{max-width:110px}
+
+  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开 */
+  .tree{position:fixed;top:0;bottom:0;left:0;z-index:320;
+    width:82vw;max-width:320px;flex:0 0 auto;
+    border-right:1px solid var(--line);
+    transform:translateX(-104%);
+    transition:transform .2s ease-out;
+    box-shadow:6px 0 24px rgba(0,0,0,.28)}
+  .tree.open{transform:translateX(0)}
+  .tree-mask{position:fixed;top:0;left:0;right:0;bottom:0;z-index:310;
+    background:rgba(15,15,13,.45)}
+  .tree-mask.on{display:block}
+  .tree-close{display:block;margin-left:auto;flex:0 0 auto;
+    width:22px;height:22px;line-height:20px;text-align:center;
+    border-radius:4px;color:var(--tx3);font-size:15px;background:transparent;border:0;cursor:pointer}
+  .tree-close:hover{background:var(--panel3);color:var(--tx)}
+
+  /* 就地插入面板：窄屏不许超出屏幕 */
+  .ipop{max-width:calc(100vw - 16px)}
+  /* 梯形图整体在 .rung-b 里横向滚动（已有 overflow-x:auto），把内边距收紧一点 */
+  .pg-scroll{padding:8px 8px 32px}
+  /* 状态栏窄屏精简 */
+  #sbPlc,#sbCrc{display:none}
+}
+@media(max-width:420px){
+  #sbScan,#sbCycles{display:none}
+  .brand b{display:none}
+}
 </style>
 </head>
 <body>
 <div class="app" id="app">
 
   <header class="topbar">
+    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起项目树" aria-expanded="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <path d="M2 4h12M2 8h12M2 12h12"/>
+      </svg>
+    </button>
     <div class="brand">
       <span class="brand-logo" role="img" aria-label="NewE"></span>
       <b>新易PLC沙盘</b><span class="brand-sub">NE_PLC · S7-200 SMART 教学仿真器</span>
@@ -422,8 +475,9 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   </header>
 
   <main class="ws on" id="ws-pg">
+    <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
     <aside class="tree">
-      <div class="tree-h">项目树</div>
+      <div class="tree-h">项目树<button class="tree-close" id="btnTreeClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div class="tree-b tree-top" id="treeBody"></div>
       <div class="tree-split"></div>
       <div class="tree-h ins-h2">指令树<span class="sp"></span><span class="mut" style="font-size:10px;letter-spacing:0">可拖到编辑区</span></div>
@@ -492,7 +546,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.0</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.1</span>
     </span>
   </footer>
 </div>
@@ -501,6 +555,303 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 <div class="toast" id="toast"></div>
 
 <script>
+/* ===== 05-compat.js（独立加载） ===== */
+/* ============================================================
+   05-compat.js  兼容层（独立 script，先于主程序加载）
+   ------------------------------------------------------------
+   面向"旧电脑的旧浏览器"：
+     1. 语法能力探测 —— 主程序用了 ES6 语法（模板字符串、let/const），
+        Chromium 45 以下 / IE11 连解析都过不了。探测失败时给出
+        明确的"浏览器过旧"提示，而不是一片空白。
+     2. 常用 API polyfill —— Object.assign / padStart / includes /
+        NodeList.forEach 等，老 Chromium（49~70）缺这几个。
+     3. flex gap 自动降级 —— Chromium 84 才支持 flex 容器的 gap，
+        老浏览器里间距会全部塌掉。这里用布局探测判断，不支持时
+        自动给子元素补 margin（MutationObserver 跟随重渲染）。
+   本文件必须保持 ES5 语法：无箭头函数、无 let/const、无模板字符串。
+   ============================================================ */
+(function () {
+  'use strict';
+  var C = window.NECompat = { syntax: false, flexGap: null };
+
+  /* ---------- 1. 语法探测 ---------- */
+  /* 模板字符串 + let/const 是主程序的最低语法门槛。 */
+  try {
+    new Function('let a=1;const b=2;var s=`v${a+b}`;return s;')();
+    C.syntax = true;
+  } catch (e) {
+    C.syntax = false;
+  }
+
+  if (!C.syntax) {
+    /* ES5 手写 DOM，不要依赖任何 CSS 变量 */
+    function banner() {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;'
+        + 'background:#b3352c;color:#fff;padding:12px 16px;font:14px/1.7 "Microsoft YaHei",sans-serif;';
+      d.innerHTML = '当前浏览器版本过低，无法运行 新易PLC沙盘。'
+        + '请使用较新的 Chrome、Edge、Firefox 或国产浏览器（极速模式）。'
+        + '本工具是单文件离线程序，无需联网，复制到新浏览器打开即可。';
+      document.body.appendChild(d);
+    }
+    if (document.body) banner(); else window.onload = banner;
+    return; /* 过老的浏览器连 polyfill 都没意义 */
+  }
+
+  /* ---------- 2. polyfill ---------- */
+  if (!Object.assign) {
+    Object.assign = function (target) {
+      if (target == null) throw new TypeError('Object.assign 目标不能为空');
+      var to = Object(target);
+      for (var i = 1; i < arguments.length; i++) {
+        var src = arguments[i];
+        if (src == null) continue;
+        for (var k in src) {
+          if (Object.prototype.hasOwnProperty.call(src, k)) to[k] = src[k];
+        }
+      }
+      return to;
+    };
+  }
+
+  if (!String.prototype.padStart) {
+    String.prototype.padStart = function (len, pad) {
+      var s = String(this);
+      if (s.length >= len) return s;
+      pad = pad === undefined ? ' ' : String(pad);
+      while (s.length < len) s = pad + s;
+      return s.slice(-len);
+    };
+  }
+
+  if (!Array.prototype.includes) {
+    Array.prototype.includes = function (x) { return this.indexOf(x) !== -1; };
+  }
+  if (!Array.prototype.find) {
+    Array.prototype.find = function (fn, thisArg) {
+      for (var i = 0; i < this.length; i++) {
+        if (fn.call(thisArg, this[i], i, this)) return this[i];
+      }
+      return undefined;
+    };
+  }
+  if (!Array.prototype.findIndex) {
+    Array.prototype.findIndex = function (fn, thisArg) {
+      for (var i = 0; i < this.length; i++) {
+        if (fn.call(thisArg, this[i], i, this)) return i;
+      }
+      return -1;
+    };
+  }
+  /* 老页面上大量 querySelectorAll(...).forEach —— Chromium 51 之前没有 */
+  if (!window.NodeList || !NodeList.prototype.forEach) {
+    if (window.NodeList) NodeList.prototype.forEach = Array.prototype.forEach;
+  }
+  if (!Math.trunc) {
+    Math.trunc = function (x) { return x < 0 ? Math.ceil(x) : Math.floor(x); };
+  }
+  if (!Number.isInteger) {
+    Number.isInteger = function (x) {
+      return typeof x === 'number' && isFinite(x) && Math.floor(x) === x;
+    };
+  }
+  if (!Element.prototype.closest) {
+    Element.prototype.closest = function (sel) {
+      var el = this;
+      while (el && el.nodeType === 1) {
+        if (el.matches(sel) || (el.msMatchesSelector && el.msMatchesSelector(sel))) return el;
+        el = el.parentElement || el.parentNode;
+      }
+      return null;
+    };
+  }
+
+  /* ---------- 3. flex gap 降级 ---------- */
+  /* 布局探测：CSS.supports 会把"grid 支持 gap"误判为"flex 也支持"，
+     必须真摆两个元素量距离。 */
+  function probeFlexGap() {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;visibility:hidden;display:flex;gap:7px;';
+    var a = document.createElement('div'); a.style.width = '10px';
+    var b = document.createElement('div'); b.style.width = '10px';
+    d.appendChild(a); d.appendChild(b);
+    document.body.appendChild(d);
+    var ok = (b.offsetLeft - a.offsetLeft) >= 17; /* 10 宽 + 7 缝 */
+    document.body.removeChild(d);
+    return ok;
+  }
+  try { C.flexGap = probeFlexGap(); } catch (e) { C.flexGap = true; }
+
+  if (C.flexGap === false) {
+    /* 把 flex 容器的 gap 换算成子元素 margin。
+       列缝 → 除首个子元素外加 margin-left；
+       行缝 → 仅在 flex-wrap 且真的有多行时按行补 margin-top。 */
+    function applyGapFix(root) {
+      var els = (root || document).querySelectorAll('*');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.nodeType !== 1) continue;
+        var cs;
+        try { cs = getComputedStyle(el); } catch (e) { continue; }
+        var disp = cs.display;
+        if (disp !== 'flex' && disp !== 'inline-flex' && disp !== '-webkit-flex'
+            && disp !== '-webkit-inline-flex') continue;
+        var cg = parseFloat(cs.columnGap) || 0;
+        var rg = parseFloat(cs.rowGap) || 0;
+        var kids = el.children;
+        var minTop = null;
+        var wrap = cs.flexWrap === 'wrap' || cs.flexWrap === 'wrap-reverse';
+        if (wrap && rg > 0) {
+          for (var w = 0; w < kids.length; w++) {
+            var t = kids[w].offsetTop;
+            if (minTop === null || t < minTop) minTop = t;
+          }
+        }
+        for (var j = 0; j < kids.length; j++) {
+          var k = kids[j];
+          if (cg > 0) k.style.marginLeft = (j === 0 ? '0px' : cg + 'px');
+          if (wrap && rg > 0 && minTop !== null) {
+            k.style.marginTop = (kids[j].offsetTop === minTop ? '0px' : rg + 'px');
+          }
+        }
+      }
+    }
+
+    var pending = false;
+    function schedule() {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () {
+        pending = false;
+        try { applyGapFix(document); } catch (e) { }
+      }, 250);
+    }
+    if (window.MutationObserver) {
+      new MutationObserver(schedule).observe(document.documentElement,
+        { childList: true, subtree: true });
+    }
+    schedule();
+
+    /* 供测试直接调用 */
+    C.applyGapFix = applyGapFix;
+    C.probeFlexGap = probeFlexGap;
+  }
+})();
+
+</script>
+<script>
+
+/* ===== 06-mobile.js ===== */
+/* ============================================================
+   06-mobile.js  手机 / 窄屏适配
+   ------------------------------------------------------------
+   ≤768px 时左侧栏（项目树 + 指令树）变成抽屉：
+     · 默认收起（CSS transform 移出屏幕）
+     · 顶栏 ☰ 按钮呼出，点遮罩 / × / Esc 收起
+     · "用完再收起"：点了指令树单项、项目树条目或切换页签后自动收起
+   桌面端（>768px）布局完全不受影响，#btnTree 隐藏。
+   ============================================================ */
+(function (NE) {
+  'use strict';
+
+  var MQ = window.matchMedia
+    ? window.matchMedia('(max-width: 768px)')
+    : null;
+
+  function narrow() {
+    if (MQ) return !!MQ.matches;
+    return window.innerWidth <= 768;
+  }
+
+  function treeEl() { return document.querySelector('#ws-pg .tree'); }
+  function maskEl() { return document.getElementById('treeMask'); }
+  function btnEl() { return document.getElementById('btnTree'); }
+
+  function isOpen() {
+    var t = treeEl();
+    return !!(t && t.classList.contains('open'));
+  }
+
+  function syncBtn() {
+    var b = btnEl();
+    if (b) b.setAttribute('aria-expanded', isOpen() ? 'true' : 'false');
+  }
+
+  function openDrawer() {
+    if (!narrow()) return; /* 桌面布局侧栏常驻，抽屉无意义 */
+    var t = treeEl(), m = maskEl();
+    if (!t) return;
+    t.classList.add('open');
+    if (m) m.classList.add('on');
+    syncBtn();
+  }
+
+  function closeDrawer() {
+    var t = treeEl(), m = maskEl();
+    if (!t) return;
+    t.classList.remove('open');
+    if (m) m.classList.remove('on');
+    syncBtn();
+  }
+
+  function toggleDrawer() {
+    if (isOpen()) closeDrawer(); else openDrawer();
+  }
+
+  function bind() {
+    var b = btnEl();
+    if (b) b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleDrawer();
+    });
+
+    var m = maskEl();
+    if (m) m.addEventListener('click', closeDrawer);
+
+    var x = document.getElementById('btnTreeClose');
+    if (x) x.addEventListener('click', closeDrawer);
+
+    /* Esc 收起（老浏览器没有 e.key，退回 keyCode） */
+    document.addEventListener('keydown', function (e) {
+      var k = e.key !== undefined ? e.key : e.keyCode;
+      if (k === 'Escape' || k === 'Esc' || k === 27) closeDrawer();
+    });
+
+    /* 用完即收：委托到 document，不依赖各模块的内部实现 */
+    document.addEventListener('click', function (ev) {
+      if (!isOpen()) return;
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      /* 指令树单项：点一下进入放置模式，抽屉收起，下一步点格子放置 */
+      if (t.closest('.ins-i')) { closeDrawer(); return; }
+      /* 项目树条目：打开程序块 / 实验库等动作后收起；右侧 × 删除按钮除外 */
+      if (t.closest('.ti') && !t.closest('.ti-x')) { closeDrawer(); return; }
+      /* 切换到其它工作区（状态表 / 网络 / 触摸屏 / 报文） */
+      if (t.closest('#tabs button')) closeDrawer();
+    }, true);
+
+    /* 拉宽窗口回到桌面布局时收起，避免残留遮罩 */
+    window.addEventListener('resize', function () {
+      if (!narrow() && isOpen()) closeDrawer();
+    });
+
+    NE.Mobile = {
+      open: openDrawer,
+      close: closeDrawer,
+      toggle: toggleDrawer,
+      isOpen: isOpen,
+      narrow: narrow
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+
+})(window.NE = window.NE || {});
+
 
 /* ===== 10-core.js ===== */
 /* ============================================================
@@ -1812,6 +2163,20 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
      注意：不再自动创建垂直线。以前只要 r>0 就往上一行连一条竖线，
      会凭空造出并联支路（在第 2 行单独放个触点却和第 1 行短接）。
      并联必须走「插入分支」显式建立。 */
+  /* 点击落在元件格的哪一半，决定"插在它前面还是后面"。
+     frac = 点击位置在命中区里的相对比例（0 = 左边界，1 = 右边界）。
+     真实 Micro/WIN 里光标在元件右侧，插入就排在该元件之后；
+     以前整格一刀切，点线圈右侧也当成"插在线圈前面"，
+     结果新元件跑到线圈左边、把线圈挤走了。
+     功能框占多格，内部点击仍按框首处理（框是一个整体）。 */
+  NE.insertSpot = function (rung, r, c, frac) {
+    if (frac == null) return c;
+    const el = NE.getCell(rung, r, c);
+    if (!el) return c;                    /* 空格：点哪就放哪 */
+    if (NE.elW(el) > 1) return c;         /* 功能框不拆左右 */
+    return frac >= 0.5 ? c + 1 : c;
+  };
+
   NE.autoWire = function (rung, r, c) {
     const w = NE.elW(NE.getCell(rung, r, c));
     if (c > 0) rung.h[r + ',' + (c - 1)] = true;
@@ -2994,6 +3359,20 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
      结构约定：每个格子的绘制包在 <g class="cell" data-c="r,c"> 里，
      垂直连线包在 <g class="vline" data-v="r,c"> 里。
      运行时只切换 cg-on 类改颜色，不重建 DOM。 */
+  /* 元件左右那半格引线是符号的一部分，孤立元件也要画，
+     否则隔一格插入时触点的右引线会凭空消失一截。
+     只有"这一侧确实接了元件、但导线 h 缺失"时才留缺口 ——
+     那种情况是真断线，必须看得见。 */
+  function leadState(rung, r, c, el) {
+    const w = NE.elW(el);
+    const leftEl = c > 0 ? NE.getCell(rung, r, c - 1) : null;
+    const rightEl = NE.getCell(rung, r, c + w);
+    return {
+      lOn: c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c) || !leftEl,
+      rOn: hasH(rung, r, c) || !rightEl
+    };
+  }
+
   function rungSVG(rung, idx) {
     const rows = NE.rungRows(rung);
     const H = svgH(rows);
@@ -3037,17 +3416,16 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
           let inner = '';
           if (d) {
             if (d.kind === 'contact') {
-              const lOn = c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c);
-              const rOn = hasH(rung, r, c);
+              const lead = leadState(rung, r, c, el);
               if (el.t === 'CMP') {
-                inner += cmpContactSVG(el, x, y, lOn, rOn);
+                inner += cmpContactSVG(el, x, y, lead.lOn, lead.rOn);
               } else {
-                inner += contactSVG(el, x, y, lOn, rOn);
+                inner += contactSVG(el, x, y, lead.lOn, lead.rOn);
                 inner += `<text class="tx-op" x="${x}" y="${y + 20}">${NE.esc(el.addr || '')}</text>`;
               }
             } else if (d.kind === 'coil') {
-              const lOn = c === 0 || hasH(rung, r, c - 1) || hasV(rung, r, c) || hasV(rung, r - 1, c);
-              inner += coilSVG(el, x, y, lOn, hasH(rung, r, c));
+              const lead = leadState(rung, r, c, el);
+              inner += coilSVG(el, x, y, lead.lOn, lead.rOn);
               inner += `<text class="tx-op" x="${x}" y="${y + 20}">${NE.esc(el.addr || '')}</text>`;
             } else {
               const w = d.w || 1;
@@ -3058,9 +3436,13 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
           s += `<g class="cell" data-c="${r},${c}"${isBox ? ' data-k="box"' : ''}>${inner}</g>`;
         }
 
-        /* 命中区：每个格子都要有，否则空格子点不了、放不下新元件 */
+        /* 命中区：每个格子都要有，否则空格子点不了、放不下新元件。
+           分支行汇合点右侧已经不属于这条支路（视觉上那是主行继续往前），
+           命中区指回主行的同一列，避免在那里放出一个悬空的元件。 */
         const w2 = el ? NE.elW(el) : 1;
-        s += `<rect class="hit" x="${x - CW / 2}" y="${y - CH / 2}" width="${CW * w2}" height="${CH}" fill="transparent" data-r="${r}" data-c="${c}" data-rung="${idx}" style="cursor:pointer"/>`;
+        let hitR = r;
+        if (!el && r > 0 && c > 0 && !hasH(rung, r, c - 1) && !NE.getCell(rung, r, c - 1)) hitR = 0;
+        s += `<rect class="hit" x="${x - CW / 2}" y="${y - CH / 2}" width="${CW * w2}" height="${CH}" fill="transparent" data-r="${hitR}" data-c="${c}" data-rung="${idx}" style="cursor:pointer"/>`;
       }
     }
 
@@ -3325,7 +3707,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
         if (NE.getCell(rg, r, cc)) return '线圈必须放在本行最后，右边不能再有元件';
       }
     } else if (coilC >= 0 && c > coilC) {
-      return '线圈右侧不能再放元件。要加逻辑请放到线圈左边的网络里';
+      return '线圈是本行最后一个元件（和 Micro/WIN 一致），右边不能再接元件。要增加输出请新建一个网络；要在同一支路里加逻辑，点线圈左边的位置插入';
     }
     if (insert) {
       const err = NE.canInsertCols(rg, c, w);
@@ -3347,6 +3729,16 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     return false;
   }
   ED.locked = locked;
+
+  /* 把点击位置换算成插入列：点在元件右半边，就排到该元件后面。
+     工具栏待放置、双击空格、右键「插入」都走这里，
+     这样"点线圈右侧"不会再把新元件塞到线圈前面。 */
+  function spotAt(hit, ev, rg, r, c) {
+    if (!rg || !hit || !ev) return c;
+    const rect = hit.getBoundingClientRect();
+    if (!rect || !rect.width) return c;
+    return NE.insertSpot(rg, r, c, (ev.clientX - rect.left) / rect.width);
+  }
 
   function place(r, c, forceType, opts) {
     closeInsertPop();
@@ -4173,7 +4565,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
             rg.classList.toggle('focus', i === ri);
           });
         }
-        if (ED.pending) place(r, c);
+        if (ED.pending) place(r, spotAt(hit, ev, rungs()[ri], r, c));
         else {
           ED.cur = { r: r, c: c };
           const rg = rungs()[ri];
@@ -4223,11 +4615,13 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
         openEditor(el, ri, r, c);
       } else {
         /* 空白格 / 行尾双击：弹插入面板选元件。
-           已有元件双击是编辑，两条路径分开。 */
-        ED.cur = { r: r, c: c };
+           已有元件双击是编辑，两条路径分开。
+           点在元件右半边时插入面板对应的位置在该元件之后。 */
+        const spot = spotAt(hit, ev, rg, r, c);
+        ED.cur = { r: r, c: spot };
         ED.sel = null;
         ED.updateCursor();
-        openInsertPop(r, c, hit);
+        openInsertPop(r, spot, hit);
       }
     });
 
@@ -4246,14 +4640,16 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
       if (el) ED.sel = { rung: ri, r: r, c: c };
       ED.updateCursor();
 
+      /* 插入位置也跟着点击的左右半边走：点在元件右侧就排到它后面 */
+      const spot = spotAt(hit, ev, rg, r, c);
       const items = [];
       /* 插入：选中与不选中一个样，菜单文字统一。
          插入处已有元件时默认整体后移，不做原地覆盖。 */
       items.push({
         label: '插入', sub: [
-          { label: '触点…', run: function () { openInsertPop(r, c, hit, 'insert', 'cond'); } },
-          { label: '线圈…', run: function () { openInsertPop(r, c, hit, 'insert', 'coil'); } },
-          { label: '功能框…', run: function () { openInsertPop(r, c, hit, 'insert', 'box'); } }
+          { label: '触点…', run: function () { openInsertPop(r, spot, hit, 'insert', 'cond'); } },
+          { label: '线圈…', run: function () { openInsertPop(r, spot, hit, 'insert', 'coil'); } },
+          { label: '功能框…', run: function () { openInsertPop(r, spot, hit, 'insert', 'box'); } }
         ]
       });
       if (el) {
@@ -4634,6 +5030,11 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     }
     NE.toast('这一行放不下了，先新建一个网络', 'err');
   }
+
+  /* 供 Node 侧回归测试使用：不依赖 DOM 的纯函数 */
+  ED._rungSVG = rungSVG;
+  ED._canPlace = canPlace;
+  ED._spotAt = function (rg, r, c, frac) { return NE.insertSpot(rg, r, c, frac); };
 
   /* ---------- 监控节流刷新 ---------- */
   ED.startWatch = function () {
@@ -7180,7 +7581,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   };
 
   /* 版本号与仓库地址：发版只改这里，关于对话框、状态栏、README 一起对齐 */
-  NE.APP_VERSION = 'v1.0';
+  NE.APP_VERSION = 'v1.1';
   NE.REPO_URL = 'https://github.com/liuyimr/NE_PLC';
 
   const App = {};

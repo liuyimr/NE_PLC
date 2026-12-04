@@ -17,6 +17,7 @@ const OUT = path.join(ROOT, 'NE_PLC.html');
  * 加了新模块却忘了登记，CI 会直接失败。
  */
 const ORDER = [
+  '06-mobile.js',
   '10-core.js',
   '20-isa.js',
   '30-lad-model.js',
@@ -27,6 +28,11 @@ const ORDER = [
   '95-selftest.js',
   '90-app.js',
 ];
+
+/* 兼容层单独打包：注入在主程序之前的独立 <script> 里。
+   主程序含 ES6 语法，在 Chromium 45 以下会整包解析失败；
+   兼容层是纯 ES5，即使主程序挂了也能弹出"浏览器过旧"提示。 */
+const COMPAT_FILE = '05-compat.js';
 
 function read(p) {
   if (!fs.existsSync(p)) {
@@ -52,11 +58,15 @@ function build() {
   }
 
   const script = '<script>\n' + bundle + '</script>';
-  if (!shell.includes('<!--INJECT_JS-->')) {
-    console.error('[build] 00-shell.html 中找不到 <!--INJECT_JS--> 占位符');
+  const compatScript = '<script>\n/* ===== 05-compat.js（独立加载） ===== */\n'
+    + read(path.join(SRC, COMPAT_FILE)) + '\n</script>';
+  if (!shell.includes('<!--INJECT_JS-->') || !shell.includes('<!--INJECT_COMPAT-->')) {
+    console.error('[build] 00-shell.html 中找不到 <!--INJECT_JS--> / <!--INJECT_COMPAT--> 占位符');
     process.exit(1);
   }
-  const html = shell.replace('<!--INJECT_JS-->', script);
+  const html = shell
+    .replace('<!--INJECT_COMPAT-->', compatScript)
+    .replace('<!--INJECT_JS-->', script);
   fs.writeFileSync(OUT, html, 'utf8');
 
   const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
