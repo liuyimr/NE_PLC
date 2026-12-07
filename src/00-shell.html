@@ -251,7 +251,9 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
 .fld.col label{width:auto;flex:0 0 auto}
 
 .tr-wrap{flex:1;display:flex;min-width:0}
-.tr-list{width:400px;flex:0 0 400px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+.tr-list{width:400px;flex:0 0 400px;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden}
+.tr-rows{flex:1;min-height:0;overflow:auto}
 .tr-row{padding:6px 10px;border-bottom:1px solid var(--line3);cursor:pointer;font-size:11.5px}
 .tr-row:hover{background:var(--panel2)}
 .tr-row.on{background:var(--ac-l)}
@@ -406,14 +408,15 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   .tabs button{flex:0 0 auto;padding:6px 12px}
   .sel{max-width:110px}
 
-  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开 */
-  .tree{position:fixed;top:0;bottom:0;left:0;z-index:320;
+  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开。
+     四个工作区的左栏统一处理：编程 .tree / 网络 .net-side / 触摸屏 .hmi-side / 报文 .tr-list */
+  .tree,.net-side,.hmi-side,.tr-list{position:fixed;top:0;bottom:0;left:0;z-index:320;
     width:82vw;max-width:320px;flex:0 0 auto;
     border-right:1px solid var(--line);
     transform:translateX(-104%);
     transition:transform .2s ease-out;
     box-shadow:6px 0 24px rgba(0,0,0,.28)}
-  .tree.open{transform:translateX(0)}
+  .tree.open,.net-side.open,.hmi-side.open,.tr-list.open{transform:translateX(0)}
   .tree-mask{position:fixed;top:0;left:0;right:0;bottom:0;z-index:310;
     background:rgba(15,15,13,.45)}
   .tree-mask.on{display:block}
@@ -439,7 +442,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 <div class="app" id="app">
 
   <header class="topbar">
-    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起项目树" aria-expanded="false">
+    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起侧栏" aria-expanded="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
         <path d="M2 4h12M2 8h12M2 12h12"/>
       </svg>
@@ -474,8 +477,10 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     </div>
   </header>
 
+  <!-- 手机抽屉遮罩：放在 app 级，切到任何工作区都能盖住 -->
+  <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
+
   <main class="ws on" id="ws-pg">
-    <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
     <aside class="tree">
       <div class="tree-h">项目树<button class="tree-close" id="btnTreeClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div class="tree-b tree-top" id="treeBody"></div>
@@ -514,7 +519,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   <main class="ws" id="ws-net">
     <div class="net-wrap">
       <aside class="net-side">
-        <div class="tree-h">设备与网络</div>
+        <div class="tree-h">设备与网络<button class="tree-close" id="btnNetClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
         <div id="netSide"></div>
       </aside>
       <div class="net-canvas"><svg id="netSvg" width="100%" height="100%"></svg></div>
@@ -523,7 +528,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 
   <main class="ws" id="ws-hmi">
     <aside class="hmi-side">
-      <div class="tree-h">画面</div>
+      <div class="tree-h">画面<button class="tree-close" id="btnHmiClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div id="hmiPages"></div>
     </aside>
     <div class="hmi-mid" id="hmiMid"></div>
@@ -532,7 +537,10 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 
   <main class="ws" id="ws-tr">
     <div class="tr-wrap">
-      <aside class="tr-list" id="trList"></aside>
+      <aside class="tr-list">
+        <div class="tree-h">报文列表<button class="tree-close" id="btnTrClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
+        <div class="tr-rows" id="trList"></div>
+      </aside>
       <div class="tr-detail" id="trDetail"></div>
     </div>
   </main>
@@ -546,7 +554,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.1</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.2</span>
     </span>
   </footer>
 </div>

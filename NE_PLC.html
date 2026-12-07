@@ -251,7 +251,9 @@ table.grid tr.xr:hover td{background:var(--ac-l)}
 .fld.col label{width:auto;flex:0 0 auto}
 
 .tr-wrap{flex:1;display:flex;min-width:0}
-.tr-list{width:400px;flex:0 0 400px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+.tr-list{width:400px;flex:0 0 400px;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden}
+.tr-rows{flex:1;min-height:0;overflow:auto}
 .tr-row{padding:6px 10px;border-bottom:1px solid var(--line3);cursor:pointer;font-size:11.5px}
 .tr-row:hover{background:var(--panel2)}
 .tr-row.on{background:var(--ac-l)}
@@ -406,14 +408,15 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   .tabs button{flex:0 0 auto;padding:6px 12px}
   .sel{max-width:110px}
 
-  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开 */
-  .tree{position:fixed;top:0;bottom:0;left:0;z-index:320;
+  /* 左侧栏变抽屉：默认收起（translateX 移出屏幕），.open 展开。
+     四个工作区的左栏统一处理：编程 .tree / 网络 .net-side / 触摸屏 .hmi-side / 报文 .tr-list */
+  .tree,.net-side,.hmi-side,.tr-list{position:fixed;top:0;bottom:0;left:0;z-index:320;
     width:82vw;max-width:320px;flex:0 0 auto;
     border-right:1px solid var(--line);
     transform:translateX(-104%);
     transition:transform .2s ease-out;
     box-shadow:6px 0 24px rgba(0,0,0,.28)}
-  .tree.open{transform:translateX(0)}
+  .tree.open,.net-side.open,.hmi-side.open,.tr-list.open{transform:translateX(0)}
   .tree-mask{position:fixed;top:0;left:0;right:0;bottom:0;z-index:310;
     background:rgba(15,15,13,.45)}
   .tree-mask.on{display:block}
@@ -439,7 +442,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 <div class="app" id="app">
 
   <header class="topbar">
-    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起项目树" aria-expanded="false">
+    <button class="btn sm ghost ibtn" id="btnTree" title="呼出 / 收起侧栏" aria-label="呼出或收起侧栏" aria-expanded="false">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
         <path d="M2 4h12M2 8h12M2 12h12"/>
       </svg>
@@ -474,8 +477,10 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     </div>
   </header>
 
+  <!-- 手机抽屉遮罩：放在 app 级，切到任何工作区都能盖住 -->
+  <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
+
   <main class="ws on" id="ws-pg">
-    <div class="tree-mask" id="treeMask" title="点击收起侧栏"></div>
     <aside class="tree">
       <div class="tree-h">项目树<button class="tree-close" id="btnTreeClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div class="tree-b tree-top" id="treeBody"></div>
@@ -514,7 +519,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   <main class="ws" id="ws-net">
     <div class="net-wrap">
       <aside class="net-side">
-        <div class="tree-h">设备与网络</div>
+        <div class="tree-h">设备与网络<button class="tree-close" id="btnNetClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
         <div id="netSide"></div>
       </aside>
       <div class="net-canvas"><svg id="netSvg" width="100%" height="100%"></svg></div>
@@ -523,7 +528,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 
   <main class="ws" id="ws-hmi">
     <aside class="hmi-side">
-      <div class="tree-h">画面</div>
+      <div class="tree-h">画面<button class="tree-close" id="btnHmiClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
       <div id="hmiPages"></div>
     </aside>
     <div class="hmi-mid" id="hmiMid"></div>
@@ -532,7 +537,10 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 
   <main class="ws" id="ws-tr">
     <div class="tr-wrap">
-      <aside class="tr-list" id="trList"></aside>
+      <aside class="tr-list">
+        <div class="tree-h">报文列表<button class="tree-close" id="btnTrClose" title="收起侧栏" aria-label="收起侧栏">×</button></div>
+        <div class="tr-rows" id="trList"></div>
+      </aside>
       <div class="tr-detail" id="trDetail"></div>
     </div>
   </main>
@@ -546,7 +554,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.1</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.2</span>
     </span>
   </footer>
 </div>
@@ -745,11 +753,17 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 /* ============================================================
    06-mobile.js  手机 / 窄屏适配
    ------------------------------------------------------------
-   ≤768px 时左侧栏（项目树 + 指令树）变成抽屉：
+   ≤768px 时各工作区的左侧栏变成抽屉：
+     · 编程  #ws-pg  .tree      （项目树 + 指令树）
+     · 网络  #ws-net .net-side  （设备与网络）
+     · 触摸屏 #ws-hmi .hmi-side （画面 / 元件库）
+     · 报文  #ws-tr  .tr-list   （报文列表）
+   行为：
      · 默认收起（CSS transform 移出屏幕）
-     · 顶栏 ☰ 按钮呼出，点遮罩 / × / Esc 收起
-     · "用完再收起"：点了指令树单项、项目树条目或切换页签后自动收起
-   桌面端（>768px）布局完全不受影响，#btnTree 隐藏。
+     · 顶栏 ☰ 按钮呼出当前工作区的侧栏，点遮罩 / × / Esc 收起
+     · "用完再收起"：点了侧栏里的条目（指令、项目树、画面、设备、
+       报文行、模式/新建/添加按钮）或切换页签后自动收起
+   桌面端（>768px）布局完全不受影响，#btnTree 隐藏，open() 有窄屏守卫。
    ============================================================ */
 (function (NE) {
   'use strict';
@@ -758,38 +772,71 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     ? window.matchMedia('(max-width: 768px)')
     : null;
 
+  /* 工作区 id → 侧栏选择器 */
+  var DRAWERS = {
+    pg: '#ws-pg .tree',
+    net: '#ws-net .net-side',
+    hmi: '#ws-hmi .hmi-side',
+    tr: '#ws-tr .tr-list'
+  };
+
   function narrow() {
     if (MQ) return !!MQ.matches;
     return window.innerWidth <= 768;
   }
 
-  function treeEl() { return document.querySelector('#ws-pg .tree'); }
   function maskEl() { return document.getElementById('treeMask'); }
   function btnEl() { return document.getElementById('btnTree'); }
 
+  /* 当前显示的工作区（.ws.on），取不到时按编程处理 */
+  function activeWs() {
+    var el = document.querySelector('.ws.on');
+    if (!el || !el.id) return 'pg';
+    return el.id.replace(/^ws-/, '');
+  }
+
+  function drawerEl() {
+    var sel = DRAWERS[activeWs()];
+    return sel ? document.querySelector(sel) : null;
+  }
+
+  function eachDrawer(fn) {
+    for (var k in DRAWERS) {
+      if (!Object.prototype.hasOwnProperty.call(DRAWERS, k)) continue;
+      var el = document.querySelector(DRAWERS[k]);
+      if (el) fn(el);
+    }
+  }
+
+  function anyOpen() {
+    var open = false;
+    eachDrawer(function (el) { if (el.classList.contains('open')) open = true; });
+    return open;
+  }
+
   function isOpen() {
-    var t = treeEl();
+    var t = drawerEl();
     return !!(t && t.classList.contains('open'));
   }
 
   function syncBtn() {
     var b = btnEl();
-    if (b) b.setAttribute('aria-expanded', isOpen() ? 'true' : 'false');
+    if (b) b.setAttribute('aria-expanded', anyOpen() ? 'true' : 'false');
   }
 
   function openDrawer() {
     if (!narrow()) return; /* 桌面布局侧栏常驻，抽屉无意义 */
-    var t = treeEl(), m = maskEl();
+    var t = drawerEl(), m = maskEl();
     if (!t) return;
+    eachDrawer(function (el) { el.classList.remove('open'); }); /* 一次只开一个 */
     t.classList.add('open');
     if (m) m.classList.add('on');
     syncBtn();
   }
 
   function closeDrawer() {
-    var t = treeEl(), m = maskEl();
-    if (!t) return;
-    t.classList.remove('open');
+    eachDrawer(function (el) { el.classList.remove('open'); });
+    var m = maskEl();
     if (m) m.classList.remove('on');
     syncBtn();
   }
@@ -808,8 +855,11 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     var m = maskEl();
     if (m) m.addEventListener('click', closeDrawer);
 
-    var x = document.getElementById('btnTreeClose');
-    if (x) x.addEventListener('click', closeDrawer);
+    /* 各侧栏标题里的 × 关闭钮 */
+    ['btnTreeClose', 'btnNetClose', 'btnHmiClose', 'btnTrClose'].forEach(function (id) {
+      var x = document.getElementById(id);
+      if (x) x.addEventListener('click', closeDrawer);
+    });
 
     /* Esc 收起（老浏览器没有 e.key，退回 keyCode） */
     document.addEventListener('keydown', function (e) {
@@ -819,20 +869,26 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 
     /* 用完即收：委托到 document，不依赖各模块的内部实现 */
     document.addEventListener('click', function (ev) {
-      if (!isOpen()) return;
+      if (!anyOpen()) return;
       var t = ev.target;
       if (!t || !t.closest) return;
-      /* 指令树单项：点一下进入放置模式，抽屉收起，下一步点格子放置 */
+      /* 编程：指令树单项 → 进入放置模式，抽屉收起，下一步点格子放置 */
       if (t.closest('.ins-i')) { closeDrawer(); return; }
-      /* 项目树条目：打开程序块 / 实验库等动作后收起；右侧 × 删除按钮除外 */
+      /* 编程项目树条目 / 触摸屏画面条目；右侧 × 删除按钮除外 */
       if (t.closest('.ti') && !t.closest('.ti-x')) { closeDrawer(); return; }
-      /* 切换到其它工作区（状态表 / 网络 / 触摸屏 / 报文） */
+      /* 网络：设备卡上的「属性」「再加一台」 */
+      if (t.closest('.dev-card [data-cfg]') || t.closest('.dev-card [data-addplc]')) { closeDrawer(); return; }
+      /* 触摸屏：编辑/运行模式切换、新建画面、添加元件 */
+      if (t.closest('#hmiPages [data-mode]') || t.closest('#hmiPages [data-add]') || t.closest('#addScr')) { closeDrawer(); return; }
+      /* 报文：点某一帧 → 收起抽屉看右侧详情 */
+      if (t.closest('.tr-row')) { closeDrawer(); return; }
+      /* 切换工作区（状态表 / 网络 / 触摸屏 / 报文） */
       if (t.closest('#tabs button')) closeDrawer();
     }, true);
 
     /* 拉宽窗口回到桌面布局时收起，避免残留遮罩 */
     window.addEventListener('resize', function () {
-      if (!narrow() && isOpen()) closeDrawer();
+      if (!narrow() && anyOpen()) closeDrawer();
     });
 
     NE.Mobile = {
@@ -840,7 +896,10 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
       close: closeDrawer,
       toggle: toggleDrawer,
       isOpen: isOpen,
-      narrow: narrow
+      anyOpen: anyOpen,
+      narrow: narrow,
+      activeWs: activeWs,
+      drawerEl: drawerEl
     };
   }
 
@@ -7581,7 +7640,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   };
 
   /* 版本号与仓库地址：发版只改这里，关于对话框、状态栏、README 一起对齐 */
-  NE.APP_VERSION = 'v1.1';
+  NE.APP_VERSION = 'v1.2';
   NE.REPO_URL = 'https://github.com/liuyimr/NE_PLC';
 
   const App = {};
