@@ -156,9 +156,9 @@
     if (!h) { mid.innerHTML = '<div class="hint">没有触摸屏设备。到「网络」页添加。</div>'; return; }
     const sc = screen(h);
     const running = h.mode === 'run';
-    let html = `<div class="hmi-frame"><div class="hmi-screen${running ? ' hmi-run' : ' editing'}" id="hmiScreen" style="width:${sc.w}px;height:${sc.h}px;background:${sc.bg}">`;
+    let html = `<div class="hmi-fit"><div class="hmi-frame"><div class="hmi-screen${running ? ' hmi-run' : ' editing'}" id="hmiScreen" style="width:${sc.w}px;height:${sc.h}px;background:${sc.bg}">`;
     sc.els.forEach(function (el) { html += elHTML(el, h, running); });
-    html += `</div><div style="position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#8a8a8a;font-size:10px">${NE.esc(h.name)} · ${sc.w}×${sc.h} · ${running ? '运行' : '编辑'}</div></div>`;
+    html += `</div><div style="position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#8a8a8a;font-size:10px">${NE.esc(h.name)} · ${sc.w}×${sc.h} · ${running ? '运行' : '编辑'}</div></div></div>`;
     mid.innerHTML = html;
     bindCanvas(h, sc, running);
   };

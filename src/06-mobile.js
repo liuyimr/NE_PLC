@@ -16,8 +16,12 @@
 (function (NE) {
   'use strict';
 
-  var MQ = window.matchMedia
+  /* 窄屏判定：竖屏按宽度；手机横屏（宽 >768 但很矮且是触屏）也算 */
+  var MQ_W = window.matchMedia
     ? window.matchMedia('(max-width: 768px)')
+    : null;
+  var MQ_H = window.matchMedia
+    ? window.matchMedia('(max-height: 480px) and (pointer: coarse)')
     : null;
 
   /* 工作区 id → 侧栏选择器 */
@@ -29,8 +33,12 @@
   };
 
   function narrow() {
-    if (MQ) return !!MQ.matches;
-    return window.innerWidth <= 768;
+    if (MQ_W) {
+      return !!(MQ_W.matches || (MQ_H && MQ_H.matches));
+    }
+    /* 老浏览器没有 matchMedia：按尺寸 + 触屏特征兜底 */
+    return window.innerWidth <= 768 ||
+      (window.innerHeight <= 480 && ('ontouchstart' in window));
   }
 
   function maskEl() { return document.getElementById('treeMask'); }
@@ -93,6 +101,66 @@
     if (isOpen()) closeDrawer(); else openDrawer();
   }
 
+  /* ---------- 触摸屏：画面按屏宽等比缩放 ----------
+     手机上把 .hmi-frame 用 transform:scale 缩到与容器等宽，
+     .hmi-fit 负责占位高度（缩放后 frame 仍按原尺寸占位，必须显式给高度）。
+     offsetWidth/offsetHeight 不受 transform 影响，拿到的就是设计尺寸。 */
+  function fitHmi() {
+    var mid = document.getElementById('hmiMid');
+    if (!mid) return;
+    var fit = mid.querySelector('.hmi-fit');
+    var frame = mid.querySelector('.hmi-frame');
+    if (!fit || !frame) return;
+
+    if (!narrow()) { /* 桌面：还原，交回 CSS */
+      fit.style.height = '';
+      frame.style.transform = '';
+      return;
+    }
+
+    var fw = frame.offsetWidth, fh = frame.offsetHeight;
+    var avail = fit.clientWidth;
+    if (!fw || !avail) return;
+    var s = avail / fw;
+    /* 高度约束：别把画面放得比屏幕还高，否则下方属性栏被挤没 */
+    var top = document.querySelector('.topbar');
+    var sb = document.querySelector('.statusbar');
+    var used = (top ? top.offsetHeight : 0) + (sb ? sb.offsetHeight : 0);
+    var availH = window.innerHeight - used - 24 - 110; /* 24=画面上下边框，110=给属性栏留的最小高度 */
+    if (availH < 80) availH = 80;
+    var sh = availH / fh;
+    if (sh < s) s = sh;
+    if (s > 2) s = 2;
+    if (s < 0.15) s = 0.15;
+    frame.style.transformOrigin = 'top left';
+    frame.style.transform = 'scale(' + s + ')';
+    fit.style.height = Math.ceil(fh * s) + 'px';
+  }
+
+  var fitTimer = null;
+  function fitHmiSoon() {
+    if (fitTimer) clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () { fitTimer = null; fitHmi(); }, 0);
+  }
+
+  function watchHmi() {
+    var mid = document.getElementById('hmiMid');
+    if (!mid) return;
+    /* H.render 会整块替换 innerHTML（模块内部多处调用），用 MutationObserver 兜住所有重绘 */
+    if (typeof MutationObserver === 'function') {
+      var mo = new MutationObserver(fitHmiSoon);
+      mo.observe(mid, { childList: true, subtree: false });
+    } else {
+      /* 老浏览器没有 MutationObserver：低频轮询，只在触摸屏页签可见时算 */
+      setInterval(function () {
+        if (activeWs() === 'hmi') fitHmi();
+      }, 500);
+    }
+    /* 画面尺寸 / 屏宽变化后重算 */
+    window.addEventListener('resize', fitHmiSoon);
+    window.addEventListener('orientationchange', fitHmiSoon);
+  }
+
   function bind() {
     var b = btnEl();
     if (b) b.addEventListener('click', function (e) {
@@ -139,6 +207,8 @@
       if (!narrow() && anyOpen()) closeDrawer();
     });
 
+    watchHmi();
+
     NE.Mobile = {
       open: openDrawer,
       close: closeDrawer,
@@ -147,7 +217,8 @@
       anyOpen: anyOpen,
       narrow: narrow,
       activeWs: activeWs,
-      drawerEl: drawerEl
+      drawerEl: drawerEl,
+      fitHmi: fitHmi
     };
   }
 

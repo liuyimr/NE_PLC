@@ -395,7 +395,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 .tree-close{display:none}
 .tree-mask{display:none}
 
-@media(max-width:768px){
+@media(max-width:768px),(max-height:480px) and (pointer:coarse){
   /* 顶栏折两行：第一行 ☰ + 品牌 + 操作按钮，第二行页签 */
   .topbar{height:auto;min-height:44px;flex:0 0 auto;flex-wrap:wrap;padding:6px 10px;gap:6px 8px}
   #btnTree{order:0;display:flex;align-items:center;justify-content:center;padding:5px 9px}
@@ -424,6 +424,18 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     width:22px;height:22px;line-height:20px;text-align:center;
     border-radius:4px;color:var(--tx3);font-size:15px;background:transparent;border:0;cursor:pointer}
   .tree-close:hover{background:var(--panel3);color:var(--tx)}
+
+  /* 触摸屏：画面按屏宽等比缩放（JS 算比例写 transform），属性栏移到画面下方并可上下滑动 */
+  #ws-hmi{flex-direction:column}
+  .hmi-mid{flex:0 0 auto;width:100%;padding:0;
+    align-items:stretch;justify-content:flex-start;overflow:hidden}
+  .hmi-fit{width:100%;position:relative}
+  /* 窄屏去掉左右边框与外边距，让触摸屏画面宽度正好等于浏览器宽度 */
+  .hmi-frame{position:absolute;left:0;top:0;transform-origin:top left;
+    padding:6px 0 18px;border-radius:0}
+  .hmi-prop{width:auto;flex:1 1 auto;min-height:0;
+    border-left:0;border-top:1px solid var(--line);
+    overflow-y:auto;-webkit-overflow-scrolling:touch}
 
   /* 就地插入面板：窄屏不许超出屏幕 */
   .ipop{max-width:calc(100vw - 16px)}
@@ -554,7 +566,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.2</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.3</span>
     </span>
   </footer>
 </div>
@@ -768,8 +780,12 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 (function (NE) {
   'use strict';
 
-  var MQ = window.matchMedia
+  /* 窄屏判定：竖屏按宽度；手机横屏（宽 >768 但很矮且是触屏）也算 */
+  var MQ_W = window.matchMedia
     ? window.matchMedia('(max-width: 768px)')
+    : null;
+  var MQ_H = window.matchMedia
+    ? window.matchMedia('(max-height: 480px) and (pointer: coarse)')
     : null;
 
   /* 工作区 id → 侧栏选择器 */
@@ -781,8 +797,12 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   };
 
   function narrow() {
-    if (MQ) return !!MQ.matches;
-    return window.innerWidth <= 768;
+    if (MQ_W) {
+      return !!(MQ_W.matches || (MQ_H && MQ_H.matches));
+    }
+    /* 老浏览器没有 matchMedia：按尺寸 + 触屏特征兜底 */
+    return window.innerWidth <= 768 ||
+      (window.innerHeight <= 480 && ('ontouchstart' in window));
   }
 
   function maskEl() { return document.getElementById('treeMask'); }
@@ -845,6 +865,66 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     if (isOpen()) closeDrawer(); else openDrawer();
   }
 
+  /* ---------- 触摸屏：画面按屏宽等比缩放 ----------
+     手机上把 .hmi-frame 用 transform:scale 缩到与容器等宽，
+     .hmi-fit 负责占位高度（缩放后 frame 仍按原尺寸占位，必须显式给高度）。
+     offsetWidth/offsetHeight 不受 transform 影响，拿到的就是设计尺寸。 */
+  function fitHmi() {
+    var mid = document.getElementById('hmiMid');
+    if (!mid) return;
+    var fit = mid.querySelector('.hmi-fit');
+    var frame = mid.querySelector('.hmi-frame');
+    if (!fit || !frame) return;
+
+    if (!narrow()) { /* 桌面：还原，交回 CSS */
+      fit.style.height = '';
+      frame.style.transform = '';
+      return;
+    }
+
+    var fw = frame.offsetWidth, fh = frame.offsetHeight;
+    var avail = fit.clientWidth;
+    if (!fw || !avail) return;
+    var s = avail / fw;
+    /* 高度约束：别把画面放得比屏幕还高，否则下方属性栏被挤没 */
+    var top = document.querySelector('.topbar');
+    var sb = document.querySelector('.statusbar');
+    var used = (top ? top.offsetHeight : 0) + (sb ? sb.offsetHeight : 0);
+    var availH = window.innerHeight - used - 24 - 110; /* 24=画面上下边框，110=给属性栏留的最小高度 */
+    if (availH < 80) availH = 80;
+    var sh = availH / fh;
+    if (sh < s) s = sh;
+    if (s > 2) s = 2;
+    if (s < 0.15) s = 0.15;
+    frame.style.transformOrigin = 'top left';
+    frame.style.transform = 'scale(' + s + ')';
+    fit.style.height = Math.ceil(fh * s) + 'px';
+  }
+
+  var fitTimer = null;
+  function fitHmiSoon() {
+    if (fitTimer) clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () { fitTimer = null; fitHmi(); }, 0);
+  }
+
+  function watchHmi() {
+    var mid = document.getElementById('hmiMid');
+    if (!mid) return;
+    /* H.render 会整块替换 innerHTML（模块内部多处调用），用 MutationObserver 兜住所有重绘 */
+    if (typeof MutationObserver === 'function') {
+      var mo = new MutationObserver(fitHmiSoon);
+      mo.observe(mid, { childList: true, subtree: false });
+    } else {
+      /* 老浏览器没有 MutationObserver：低频轮询，只在触摸屏页签可见时算 */
+      setInterval(function () {
+        if (activeWs() === 'hmi') fitHmi();
+      }, 500);
+    }
+    /* 画面尺寸 / 屏宽变化后重算 */
+    window.addEventListener('resize', fitHmiSoon);
+    window.addEventListener('orientationchange', fitHmiSoon);
+  }
+
   function bind() {
     var b = btnEl();
     if (b) b.addEventListener('click', function (e) {
@@ -891,6 +971,8 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
       if (!narrow() && anyOpen()) closeDrawer();
     });
 
+    watchHmi();
+
     NE.Mobile = {
       open: openDrawer,
       close: closeDrawer,
@@ -899,7 +981,8 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
       anyOpen: anyOpen,
       narrow: narrow,
       activeWs: activeWs,
-      drawerEl: drawerEl
+      drawerEl: drawerEl,
+      fitHmi: fitHmi
     };
   }
 
@@ -5870,9 +5953,9 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     if (!h) { mid.innerHTML = '<div class="hint">没有触摸屏设备。到「网络」页添加。</div>'; return; }
     const sc = screen(h);
     const running = h.mode === 'run';
-    let html = `<div class="hmi-frame"><div class="hmi-screen${running ? ' hmi-run' : ' editing'}" id="hmiScreen" style="width:${sc.w}px;height:${sc.h}px;background:${sc.bg}">`;
+    let html = `<div class="hmi-fit"><div class="hmi-frame"><div class="hmi-screen${running ? ' hmi-run' : ' editing'}" id="hmiScreen" style="width:${sc.w}px;height:${sc.h}px;background:${sc.bg}">`;
     sc.els.forEach(function (el) { html += elHTML(el, h, running); });
-    html += `</div><div style="position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#8a8a8a;font-size:10px">${NE.esc(h.name)} · ${sc.w}×${sc.h} · ${running ? '运行' : '编辑'}</div></div>`;
+    html += `</div><div style="position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#8a8a8a;font-size:10px">${NE.esc(h.name)} · ${sc.w}×${sc.h} · ${running ? '运行' : '编辑'}</div></div></div>`;
     mid.innerHTML = html;
     bindCanvas(h, sc, running);
   };
@@ -7640,7 +7723,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
   };
 
   /* 版本号与仓库地址：发版只改这里，关于对话框、状态栏、README 一起对齐 */
-  NE.APP_VERSION = 'v1.2';
+  NE.APP_VERSION = 'v1.3';
   NE.REPO_URL = 'https://github.com/liuyimr/NE_PLC';
 
   const App = {};

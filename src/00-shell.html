@@ -395,7 +395,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
 .tree-close{display:none}
 .tree-mask{display:none}
 
-@media(max-width:768px){
+@media(max-width:768px),(max-height:480px) and (pointer:coarse){
   /* 顶栏折两行：第一行 ☰ + 品牌 + 操作按钮，第二行页签 */
   .topbar{height:auto;min-height:44px;flex:0 0 auto;flex-wrap:wrap;padding:6px 10px;gap:6px 8px}
   #btnTree{order:0;display:flex;align-items:center;justify-content:center;padding:5px 9px}
@@ -424,6 +424,18 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     width:22px;height:22px;line-height:20px;text-align:center;
     border-radius:4px;color:var(--tx3);font-size:15px;background:transparent;border:0;cursor:pointer}
   .tree-close:hover{background:var(--panel3);color:var(--tx)}
+
+  /* 触摸屏：画面按屏宽等比缩放（JS 算比例写 transform），属性栏移到画面下方并可上下滑动 */
+  #ws-hmi{flex-direction:column}
+  .hmi-mid{flex:0 0 auto;width:100%;padding:0;
+    align-items:stretch;justify-content:flex-start;overflow:hidden}
+  .hmi-fit{width:100%;position:relative}
+  /* 窄屏去掉左右边框与外边距，让触摸屏画面宽度正好等于浏览器宽度 */
+  .hmi-frame{position:absolute;left:0;top:0;transform-origin:top left;
+    padding:6px 0 18px;border-radius:0}
+  .hmi-prop{width:auto;flex:1 1 auto;min-height:0;
+    border-left:0;border-top:1px solid var(--line);
+    overflow-y:auto;-webkit-overflow-scrolling:touch}
 
   /* 就地插入面板：窄屏不许超出屏幕 */
   .ipop{max-width:calc(100vw - 16px)}
@@ -554,7 +566,7 @@ g.cg-on .tx-cmp-op{fill:var(--gn);font-weight:600}
     <span class="sb-right">
       <span id="sbPlc">—</span>
       <span id="sbCrc">—</span>
-      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.2</span>
+      <span id="sbVer" title="关于 新易PLC沙盘">新易PLC沙盘 v1.3</span>
     </span>
   </footer>
 </div>

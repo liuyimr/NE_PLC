@@ -20,7 +20,7 @@
   };
 
   /* 版本号与仓库地址：发版只改这里，关于对话框、状态栏、README 一起对齐 */
-  NE.APP_VERSION = 'v1.2';
+  NE.APP_VERSION = 'v1.3';
   NE.REPO_URL = 'https://github.com/liuyimr/NE_PLC';
 
   const App = {};
